@@ -1,0 +1,27 @@
+# Este é o objeto "PredictiveHPA" que quero que fique (Idealização)
+apiVersion: utfpr.edu.br/v1alpha1
+kind: PredictiveHPA
+metadata:
+  name: predictive-hpa-wordpress
+  namespace: wordpress
+spec:
+  minReplicas: 2                                                               # Mínimo de réplicas
+  maxReplicas: 5                                                               # Máximo de réplicas
+  prometheusUrl: http://prometheus-server.prometheus.svc.cluster.local:9100/   # URL do Prometheus
+  reactive:                                                                    # Configurações do modo de contingência reativa:
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  config:
+    warmupTimeDays: 30
+    retentionTimeDays: 120
+    lookAheadMinutes: 15
+    retrainSchedule: "* * * * *"
+  selector:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: wordpress
+  storage:
+    storageClass: "local-storage-predictive-hpa"
+    size: 15Gi
+    accessModes:
+      - ReadWriteOnce
