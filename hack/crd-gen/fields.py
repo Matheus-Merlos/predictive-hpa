@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from abc import ABC, abstractmethod
+from typing import Any
 
  # Base class
 @dataclass
@@ -45,8 +46,43 @@ class StringField(Field):
             schema["pattern"] = self.pattern
 
         if self.enum is not None:
-            schema["enum"] = self.pattern        
+            schema["enum"] = self.enum        
 
+        return schema
+
+
+@dataclass
+class NumberField(Field): 
+    minimum_value: int | None = None
+    maximum_value: int | None = None
+
+    def to_schema(self) -> dict:
+        schema: dict = {"type": "number"}
+        if self.minimum_value is not None:
+            schema["minimum"] = self.minimum_value
+        if self.maximum_value is not None:
+            schema["maximum"] = self.maximum_value
+        return schema
+
+
+@dataclass
+class ArrayField(Field):
+    type: Field
+    unique_items: bool | None = None
+    minimum_items: int | None = None
+    maximum_items: int | None = None
+
+    def to_schema(self) -> dict:
+        schema: dict = {
+            "type": "array",
+            "items": self.type.to_schema()
+        }
+        if self.minimum_items is not None:
+            schema["minItems"] = self.minimum_items
+        if self.maximum_items is not None:
+            schema["maxItems"] = self.maximum_items
+        if self.unique_items is not None:
+            schema["uniqueItems"] = self.unique_items
         return schema
 
 

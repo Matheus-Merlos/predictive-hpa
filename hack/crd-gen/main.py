@@ -1,90 +1,5 @@
-from fields import IntegerField, Field, StringField, NestedField
-from typing import Any
-import json
-
-
-class MetaCRD(type):
-    def __new__(mcs, name: str, bases, namespace: dict[str, Any], **kwargs):
-        is_base = kwargs.pop('_is_base', False)
-        cls = super().__new__(mcs, name, bases, namespace)
-        if is_base:
-            return cls
-
-        parsed_kwargs = mcs.check_required_kwargs(["group", "scope", "version"], kwargs)
-        if not parsed_kwargs["hasAllRequiredFields"]:
-            raise SyntaxError(f"Required fields '{parsed_kwargs['missingFields']}' not provided in CRD class creation")
-
-        fields = [attribute_value for attribute_value in namespace.values() if isinstance(attribute_value, Field)]
-
-        group = kwargs.get("group")
-        scope = kwargs.get("scope")
-        version = kwargs.get("version")
-        required_fields: list[str] = [field.name for field in fields if field.required]
-        properties = {field.name: field.to_schema() for field in fields}
-        
-
-        cls.manifest = {
-            "apiVersion": "apiextensions.k8s.io/v1",
-            "kind": "CustomResourceDefinition",
-            "metadata": {
-                "name": f"{name.lower()}s.{group}"
-            },
-            "spec": {
-                "names": {
-                    "kind": name,
-                    "listKind": f"{name}List",
-                    "plural": f"{name.lower()}s",
-                    "singular": name.lower()
-                },
-                "scope": scope,
-                "versions": [
-                    {
-                        "name": version,
-                        "served": True,
-                        "storage": True,
-                        "scheme": {
-                            "openAPIV3Schema": {
-                                "type": "object", 
-                                "properties": {
-                                    "spec": {
-                                        "type": "object",
-                                        "required": required_fields,
-                                        "properties": properties
-                                    }
-                                }
-                            }
-                        }
-                    }
-                ]
-            }
-        }
-
-        print(json.dumps(cls.manifest, indent=4, ensure_ascii=False, default=str))
-
-        return cls
-
-    
-    def check_required_kwargs(required_kwargs: list[str], kwargs: dict[str, Any]) -> dict[str, str]:
-        kwargs_keys = kwargs.keys()
-        missing_kwargs = list()
-        for required_kwarg in required_kwargs:
-            if required_kwarg not in kwargs_keys:
-                missing_kwargs.append(required_kwarg)
-
-        if len(missing_kwargs) > 0:
-            return {
-                "hasAllRequiredFields": False,
-                "missingFields": missing_kwargs
-            }
-        return {
-            "hasAllRequiredFields": True,
-            "missingFields": []
-        }
-
-
-class CRD(metaclass=MetaCRD, _is_base=True):
-    ...
-
+from fields import IntegerField, StringField, NestedField, NumberField, ArrayField
+from crd import CRD 
 
 class PredictiveHPA(
     CRD,
@@ -96,7 +11,63 @@ class PredictiveHPA(
     maximum_replicas = IntegerField('maxReplicas', required=True, minimum_value=0, maximum_value=999)
     minimum_replicas = IntegerField('minReplicas', required=True, minimum_value=0, maximum_value=999)
     prometheus_url = StringField('prometheusUrl', required=True, minimum_length=3, maximum_length=999)
-    reactive_nested = NestedField('reactive', required=True, fields={
-        "target_cpu_utilization_percentage": IntegerField('targetCPUUtilizationPercentage', required=True, minimum_value=0, maximum_value=100),
-        "target_memory_utilization_percentage": IntegerField('targetMemoryUtilizationPercentage', required=True, minimum_value=0, maximum_value=100)
-    })
+
+    reactive_nested = NestedField(
+        name='reactive',
+        required=False,
+        fields={
+            "target_cpu_utilization_percentage": NumberField('targetCPUUtilizationPercentage', required=True, minimum_value=0, maximum_value=100),
+            "target_memory_utilization_percentage": NumberField('targetMemoryUtilizationPercentage', required=True, minimum_value=0, maximum_value=100)
+        }
+    )
+
+    config = NestedField(
+        name='config',
+        required=True,
+        fields={
+            'warmup_time_days': IntegerField('warmupTimeDays', required=True, minimum_value=7, maximum_value=60),
+            'retention_time_days': IntegerField('retentionTimeDays', required=True, minimum_value=3, maximum_value=366),
+            'lookahead_minutes': IntegerField('lookAheadMinutes', required=True, minimum_value=5, maximum_value=1440),
+            'retrain_schedule': StringField(
+                name='retrainSchedule',
+                required=True,
+                minimum_length=5,
+                maximum_length=15,
+                # Pattern regex de cron expression de 5 números (min, hora, dia, mes, dia_semana)
+                # Gerado pelo Google Gemini (e testado manualmente por mim)
+                pattern=r"^(\*(/[1-9]\d*|0)?|([0-5]?\d)(-[0-5]?\d)?(,[0-5]?\d(-[0-5]?\d)?)*)(/[1-9]\d*)?\s+(\*(/[1-9]\d*|0)?|([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?(,([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?)*)(/[1-9]\d*)?\s+(\*(/[1-9]\d*|0)?|([1-9]|[12]\d|3[01])(-([1-9]|[12]\d|3[01]))?(,([1-9]|[12]\d|3[01])(-([1-9]|[12]\d|3[01]))?)*)(/[1-9]\d*)?\s+(\*(/[1-9]\d*|0)?|([1-9]|1[0-2])(-([1-9]|1[0-2]))?|(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(-(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC))?)(/[1-9]\d*)?\s+(\*(/[1-9]\d*|0)?|([0-7])(-([0-7]))?|(SUN|MON|TUE|WED|THU|FRI|SAT)(-(SUN|MON|TUE|WED|THU|FRI|SAT))?)(/[1-9]\d*)?$"
+            )
+        }
+    )
+
+    selector = NestedField(
+        name='selector',
+        required=True,
+        fields={
+            'api_version': StringField('apiVersion', required=True, minimum_length=3, maximum_length=99),
+            'kind': StringField('kind', required=True, minimum_length=3, maximum_length=99),
+            'name': StringField('name', required=True, minimum_length=3, maximum_length=99)
+        }
+    )
+
+    storage = NestedField(
+        name='storage',
+        required=True,
+        fields={
+            'storage_class': StringField('storageClass', required=True, minimum_length=3, maximum_length=99),
+            'size': StringField('size', required=True, minimum_length=3, maximum_length=10),
+            'access_modes': ArrayField(
+                name='accessModes',
+                required=True,
+                type=StringField(
+                    name='accessMode',
+                    required=True,
+                    maximum_length=100,
+                    minimum_length=3
+                ),
+                minimum_items=1,
+                maximum_items=5,
+                unique_items=True
+            )
+        }
+    )
