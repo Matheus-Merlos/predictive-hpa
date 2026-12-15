@@ -1,5 +1,6 @@
 from fields import Field
 from typing import Any
+import yaml
 
 class _MetaCRD(type):
     def __new__(mcs, name: str, bases, namespace: dict[str, Any], **kwargs):
@@ -28,6 +29,7 @@ class _MetaCRD(type):
                 "name": f"{name.lower()}s.{group}"
             },
             "spec": {
+                "group": group,
                 "names": {
                     "kind": name,
                     "listKind": f"{name}List",
@@ -58,6 +60,10 @@ class _MetaCRD(type):
         }
 
         return cls
+
+
+    def to_yaml(cls) -> str:
+        return yaml.safe_dump(cls.manifest, sort_keys=False, allow_unicode=True)
 
     
     def check_required_kwargs(required_kwargs: list[str], kwargs: dict[str, Any]) -> dict[str, str]:

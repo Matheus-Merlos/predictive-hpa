@@ -71,3 +71,10 @@ class PredictiveHPA(
             )
         }
     )
+
+def main() -> None:
+    with open('crd.yaml', 'w', encoding='utf-8') as file:
+        file.write(PredictiveHPA.to_yaml())
+
+if __name__ == "__main__":
+    main()
