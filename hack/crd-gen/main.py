@@ -1,30 +1,6 @@
-from dataclasses import dataclass
-from abc import abstractmethod, ABC
+from fields import IntegerField, Field, StringField, NestedField
 from typing import Any
 import json
-
-@dataclass
-class Field(ABC):
-    name: str | None = None
-    required: bool = False
-
-    @abstractmethod
-    def to_schema(self) -> dict:
-        ...
-
-
-@dataclass
-class IntegerField(Field):
-    minimum_value: int | None = None
-    maximum_value: int | None = None
-
-    def to_schema(self) -> dict:
-        schema: dict = {"type": "integer"}
-        if self.minimum_value is not None:
-            schema["minimum"] = self.minimum_value
-        if self.maximum_value is not None:
-            schema["maximum"] = self.maximum_value
-        return schema
 
 
 class MetaCRD(type):
@@ -38,12 +14,13 @@ class MetaCRD(type):
         if not parsed_kwargs["hasAllRequiredFields"]:
             raise SyntaxError(f"Required fields '{parsed_kwargs['missingFields']}' not provided in CRD class creation")
 
-        fields = [attribute_value for _, attribute_value in namespace.items() if isinstance(attribute_value, Field)]
+        fields = [attribute_value for attribute_value in namespace.values() if isinstance(attribute_value, Field)]
 
         group = kwargs.get("group")
         scope = kwargs.get("scope")
         version = kwargs.get("version")
         required_fields: list[str] = [field.name for field in fields if field.required]
+        properties = {field.name: field.to_schema() for field in fields}
         
 
         cls.manifest = {
@@ -71,7 +48,8 @@ class MetaCRD(type):
                                 "properties": {
                                     "spec": {
                                         "type": "object",
-                                        "required": required_fields
+                                        "required": required_fields,
+                                        "properties": properties
                                     }
                                 }
                             }
@@ -115,5 +93,10 @@ class PredictiveHPA(
     scope="Namespaced",
     shortNames=["phpa"]
 ):
-    MaximumReplicas = IntegerField('maxReplicas', required=True, minimum_value=0, maximum_value=999)
-    MinimumReplicas = IntegerField('minReplicas', required=True, minimum_value=0, maximum_value=999)
+    maximum_replicas = IntegerField('maxReplicas', required=True, minimum_value=0, maximum_value=999)
+    minimum_replicas = IntegerField('minReplicas', required=True, minimum_value=0, maximum_value=999)
+    prometheus_url = StringField('prometheusUrl', required=True, minimum_length=3, maximum_length=999)
+    reactive_nested = NestedField('reactive', required=True, fields={
+        "target_cpu_utilization_percentage": IntegerField('targetCPUUtilizationPercentage', required=True, minimum_value=0, maximum_value=100),
+        "target_memory_utilization_percentage": IntegerField('targetMemoryUtilizationPercentage', required=True, minimum_value=0, maximum_value=100)
+    })
