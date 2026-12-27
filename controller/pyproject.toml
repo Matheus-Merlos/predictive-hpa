@@ -4,7 +4,4 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = [
-    "kopf>=1.45.2",
-    "kubernetes>=37.0.3",
-]
+dependencies = ["kopf>=1.45.2", "kr8s>=0.20.15"]
