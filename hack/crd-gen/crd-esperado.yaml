@@ -21,7 +21,7 @@ spec:
     kind: Deployment
     name: wordpress
   storage:
-    storageClass: "local-storage-predictive-hpa"
+    storageClass: "standard"
     size: 15Gi
     accessModes:
       - ReadWriteOnce

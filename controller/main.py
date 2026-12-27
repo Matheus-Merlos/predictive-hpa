@@ -31,9 +31,6 @@ warmup_time_days = {manifest.spec.config.warmupTimeDays}
 retention_time_days = {manifest.spec.config.retentionTimeDays}
 lookahead_minutes = {manifest.spec.config.lookAheadMinutes}
 retrain_schedule_cron = {manifest.spec.config.retrainSchedule}
-storage_class = {manifest.spec.storage.storageClass}
-storage_size = {manifest.spec.storage.size}
-access_modes = {manifest.spec.storage.accessModes}
 
 [target]
 apiVersion = {manifest.spec.selector.apiVersion}
@@ -42,11 +39,34 @@ name = {manifest.spec.selector.name}
 """
             }
         }, 
-        namespace=manifest.namespace
+        namespace=namespace
+    )
+
+    persistent_volume_claim = kr8s.objects.PersistentVolumeClaim({
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {
+                "name": f"{name}-data",
+                "namespace": namespace
+            },
+            "spec": {
+                "storageClassName": manifest.spec.storage.storageClass,
+                "accessModes": manifest.spec.storage.accessModes,
+                "resources": {
+                    "requests": {
+                        "storage": manifest.spec.storage.size
+                    }
+                }
+            }
+        },
+        namespace= namespace
     )
 
     configmap.create()
     configmap.set_owner(manifest)
+    logger.info("ConfigMap successfully created")
 
-if __name__ == "__main__":
-    ...
+    persistent_volume_claim.create()
+    persistent_volume_claim.set_owner(manifest)
+    logger.info("PVC created with success")
+
