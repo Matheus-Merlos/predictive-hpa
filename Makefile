@@ -36,3 +36,16 @@ setup-dev:
 
 destroy-dev:
 	kind delete cluster --name predictive-hpa-local
+
+generate-crd:
+	uv run --directory hack/crd-gen main.py
+	mv hack/crd-gen/crd.yaml chart/templates/crd.yaml
+
+sync-crd: generate-crd
+	helm upgrade --install predictive-hpa-controller \
+		chart/ \
+		--namespace predictive-hpa \
+		--create-namespace \
+		--atomic \
+		--timeout 60s
+

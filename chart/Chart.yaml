@@ -1,0 +1,5 @@
+apiVersion: v2
+name: predictive-hpa-controller
+description: Chart that installs the controller chart for the PredictiveHPA object
+type: application
+version: 0.0.1
