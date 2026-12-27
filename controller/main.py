@@ -12,7 +12,7 @@ async def handle_predictive_hpa_creation(body, name, namespace, logger, **kwargs
             "apiVersion": "v1",
             "kind": "ConfigMap",
             "metadata": {
-                "name": name,
+                "name": f"{name}-config",
                 "namespace": namespace
             },
             "data": {
@@ -70,3 +70,53 @@ name = {manifest.spec.selector.name}
     persistent_volume_claim.set_owner(manifest)
     logger.info("PVC created with success")
 
+    inference_pod = kr8s.objects.Pod({
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+                "name": name,
+                "namespace": namespace
+            },
+            "spec": {
+                "volumes": [
+                    {
+                        "name": "data-pvc",
+                        "persistentVolumeClaim": {
+                            "claimName": persistent_volume_claim.name
+                        }
+                    },
+                    {
+                        "name": "config",
+                        "configMap": {
+                            "name": configmap.name,
+                            "defaultMode": 0o644
+                        }
+                    }
+                ],
+                "containers": [
+                    {
+                        "name": "lstm",
+                        "image": "busybox:latest",
+                        "imagePullPolicy": "IfNotPresent",
+                        "command": ["sleep", "infinity"],
+                        "volumeMounts": [
+                            {
+                                "mountPath": "/etc/predictive-hpa/data",
+                                "name": "data-pvc"
+                            },
+                            {
+                                "mountPath": "/etc/predictive-hpa/config.toml",
+                                "name": "config",
+                                "subPath": "config.toml",
+                                "readOnly": True
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        namespace=namespace
+    )
+
+    inference_pod.create()
+    inference_pod.set_owner(manifest)
