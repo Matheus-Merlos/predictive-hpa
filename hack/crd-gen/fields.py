@@ -81,8 +81,8 @@ class ArrayField(Field):
             schema["minItems"] = self.minimum_items
         if self.maximum_items is not None:
             schema["maxItems"] = self.maximum_items
-        if self.unique_items is not None:
-            schema["uniqueItems"] = self.unique_items
+        if self.unique_items is True:
+            schema["x-kubernetes-list-type"] = 'set'
         return schema
 
 

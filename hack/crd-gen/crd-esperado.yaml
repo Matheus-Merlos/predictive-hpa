@@ -3,7 +3,7 @@ apiVersion: utfpr.edu.br/v1alpha1
 kind: PredictiveHPA
 metadata:
   name: predictive-hpa-wordpress
-  namespace: wordpress
+  namespace: kube-system
 spec:
   minReplicas: 2                                                               # Mínimo de réplicas
   maxReplicas: 5                                                               # Máximo de réplicas
@@ -21,7 +21,7 @@ spec:
     kind: Deployment
     name: wordpress
   storage:
-    storageClass: "local-storage-predictive-hpa"
+    storageClass: "standard"
     size: 15Gi
     accessModes:
       - ReadWriteOnce
